@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>เกมตรวจจับอิโมจิ | Emoji Detective</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --cell: 88px;
+    --pal: 66px;
+    --blue:#2563eb; --blue-bg:#dbeafe;
+    --yellow:#ca8a04; --yellow-bg:#fef9c3;
+    --red:#ef4444; --red-bg:#fee2e2;
+    --ink:#1e293b; --muted:#64748b;
+    --paper:#ffffff; --bg:#eef2ff;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  body{
+    margin:0; padding:16px 12px 40px;
+    font-family:'Sarabun','Noto Sans Thai',system-ui,sans-serif;
+    background:linear-gradient(180deg,#eef2ff 0%,#f8fafc 60%);
+    color:var(--ink); min-height:100vh;
+  }
+  .wrap{max-width:900px; margin:0 auto;}
+  header{text-align:center; margin-bottom:10px;}
+  h1{font-size:34px; margin:0 0 2px; font-weight:800;}
+  h1 .en{font-size:20px; color:var(--muted); font-weight:600;}
+  .sub{font-size:18px; color:var(--muted); margin:0;}
+
+  /* ---------- legend ---------- */
+  .legend{
+    display:flex; flex-wrap:wrap; gap:8px; justify-content:center;
+    margin:14px 0; padding:10px; background:var(--paper);
+    border-radius:16px; box-shadow:0 2px 10px rgba(30,41,59,.08);
+  }
+  .lg{display:flex; align-items:center; gap:8px; font-size:17px; padding:4px 10px;}
+  .chip{width:34px; height:34px; border-radius:9px; border:5px solid; display:grid; place-items:center; font-size:16px;}
+  .chip.c{border-color:var(--blue); background:var(--blue-bg);}
+  .chip.p{border-color:var(--yellow); background:var(--yellow-bg);}
+  .chip.a{border-color:var(--red); background:var(--red-bg);}
+
+  /* ---------- board ---------- */
+  .board{
+    background:var(--paper); border-radius:20px; padding:14px;
+    box-shadow:0 4px 16px rgba(30,41,59,.10);
+    max-height:46vh; overflow-y:auto;
+  }
+  .row{
+    display:flex; gap:10px; justify-content:center; align-items:center;
+    margin-bottom:12px;
+  }
+  .row .no{
+    width:34px; font-size:20px; font-weight:800; color:var(--muted); text-align:right;
+  }
+  .cell{
+    width:var(--cell); height:var(--cell); border-radius:16px;
+    border:5px solid #cbd5e1; background:#f8fafc;
+    display:grid; place-items:center; position:relative;
+    font-size:calc(var(--cell) * .55); line-height:1;
+    cursor:pointer; transition:transform .12s, border-color .2s, background .2s;
+  }
+  .cell.empty.active{ animation:pulse 1.3s ease-in-out infinite; border-style:dashed; }
+  @keyframes pulse{
+    0%,100%{ border-color:#94a3b8; transform:scale(1); }
+    50%{ border-color:#6366f1; transform:scale(1.05); }
+  }
+  .cell.filled{ background:#fff; border-color:#94a3b8; }
+  .cell.pop{ animation:pop .22s ease-out; }
+  @keyframes pop{ 0%{transform:scale(.6);} 70%{transform:scale(1.15);} 100%{transform:scale(1);} }
+  .cell.correct{ border-color:var(--blue); background:var(--blue-bg); }
+  .cell.present{ border-color:var(--yellow); background:var(--yellow-bg); }
+  .cell.absent { border-color:var(--red);  background:var(--red-bg); }
+  .badge{
+    position:absolute; right:-6px; bottom:-6px; width:26px; height:26px;
+    border-radius:50%; display:grid; place-items:center;
+    font-size:15px; font-style:normal; color:#fff; font-weight:800;
+  }
+  .correct .badge{ background:var(--blue); }
+  .present .badge{ background:var(--yellow); }
+  .absent  .badge{ background:var(--red); }
+  .row.done .cell{ cursor:default; }
+
+  /* ---------- palette ---------- */
+  .palette{
+    display:flex; flex-wrap:wrap; gap:8px; justify-content:center;
+    margin:16px 0 10px; padding:12px; background:var(--paper);
+    border-radius:20px; box-shadow:0 2px 10px rgba(30,41,59,.08);
+  }
+  .em{
+    width:var(--pal); height:var(--pal); min-width:56px; min-height:56px;
+    font-size:calc(var(--pal) * .58); line-height:1;
+    border:3px solid #e2e8f0; background:#fff; border-radius:14px;
+    cursor:pointer; position:relative; transition:transform .1s, box-shadow .15s;
+  }
+  .em:hover{ transform:translateY(-3px); box-shadow:0 4px 10px rgba(30,41,59,.15); }
+  .em:active{ transform:scale(.92); }
+  .em .dot{ position:absolute; right:4px; top:4px; width:12px; height:12px; border-radius:50%; }
+  .em.k-correct .dot{ background:var(--blue); }
+  .em.k-present .dot{ background:var(--yellow); }
+  .em.k-absent { opacity:.35; }
+  .em.k-absent .dot{ background:var(--red); }
+
+  /* ---------- controls ---------- */
+  .controls{ display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-top:6px; }
+  button.btn{
+    font-family:inherit; font-weight:800; font-size:22px;
+    min-height:60px; padding:0 26px; border-radius:16px; border:none;
+    cursor:pointer; transition:transform .1s, filter .15s;
+  }
+  button.btn:active{ transform:scale(.96); }
+  .btn-check{ background:var(--blue); color:#fff; box-shadow:0 4px 0 #1e40af; }
+  .btn-check:disabled{ background:#cbd5e1; color:#94a3b8; box-shadow:0 4px 0 #b6c2d1; cursor:not-allowed; }
+  .btn-del{ background:#fbbf24; color:#78350f; box-shadow:0 4px 0 #b45309; }
+  .btn-new{ background:#e2e8f0; color:#334155; box-shadow:0 4px 0 #94a3b8; }
+
+  .msg{ text-align:center; font-size:22px; font-weight:600; min-height:34px; margin:12px 0 0; }
+  .stats{ text-align:center; font-size:18px; color:var(--muted); margin:6px 0 0; }
+
+  /* ---------- win overlay ---------- */
+  .overlay{
+    position:fixed; inset:0; background:rgba(15,23,42,.55);
+    display:none; place-items:center; z-index:50; padding:16px;
+  }
+  .overlay.show{ display:grid; }
+  .card{
+    background:#fff; border-radius:28px; padding:30px 34px; text-align:center;
+    max-width:560px; animation:pop .3s ease-out;
+  }
+  .card h2{ font-size:40px; margin:0 0 6px; }
+  .card .final{ font-size:56px; letter-spacing:8px; margin:12px 0; }
+  .card p{ font-size:22px; margin:6px 0 18px; color:var(--muted); }
+
+  /* ---------- teacher ---------- */
+  .tbtn{
+    position:fixed; right:16px; bottom:16px; z-index:40;
+    width:60px; height:60px; border-radius:50%; border:none; cursor:pointer;
+    background:#4f46e5; color:#fff; font-size:26px; box-shadow:0 4px 14px rgba(79,70,229,.5);
+  }
+  .teacher{
+    display:none; position:fixed; inset:0; background:rgba(15,23,42,.6); z-index:45;
+    padding:20px; overflow-y:auto;
+  }
+  .teacher.show{ display:block; }
+  .tpanel{
+    background:#fff; max-width:760px; margin:0 auto; border-radius:22px; padding:26px 30px;
+    font-size:17px; line-height:1.65;
+  }
+  .tpanel h2{ margin:0 0 4px; font-size:28px; }
+  .tpanel h3{ margin:20px 0 6px; font-size:20px; color:#4f46e5; }
+  .tpanel ul{ margin:6px 0; padding-left:22px; }
+  .tpanel code{ background:#eef2ff; padding:1px 6px; border-radius:5px; font-size:15px; }
+  .opt{ display:flex; gap:14px; justify-content:center; flex-wrap:wrap; margin:8px 0 0; font-size:17px; color:var(--muted); }
+  .opt label{ cursor:pointer; user-select:none; display:flex; align-items:center; gap:6px; }
+  .opt input{ width:20px; height:20px; }
+
+  @media (max-width:820px){ :root{ --cell:70px; --pal:56px; } h1{font-size:27px;} }
+  @media (max-width:520px){ :root{ --cell:58px; --pal:50px; } .row{gap:7px;} .board{max-height:40vh;} }
+  @media (min-width:1500px){ :root{ --cell:110px; --pal:80px; } h1{font-size:44px;} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>🔍 เกมตรวจจับอิโมจิ <span class="en">Emoji Detective</span></h1>
+    <p class="sub">ทายอิโมจิลับ <strong>4 ตัว</strong> ให้ถูกทั้งตัวและถูกตำแหน่ง</p>
+  </header>
+
+  <div class="legend">
+    <div class="lg"><span class="chip c">✓</span> กรอบน้ำเงิน = ถูกตัว ถูกตำแหน่ง</div>
+    <div class="lg"><span class="chip p">↔</span> กรอบเหลือง = ถูกตัว ผิดตำแหน่ง</div>
+    <div class="lg"><span class="chip a">✕</span> กรอบแดง = ไม่มีตัวนี้</div>
+  </div>
+
+  <div class="board" id="board"></div>
+
+  <div class="palette" id="palette"></div>
+
+  <div class="controls">
+    <button class="btn btn-del"   id="btnDel">⌫ ลบ</button>
+    <button class="btn btn-check" id="btnCheck">✅ ตรวจสอบ</button>
+    <button class="btn btn-new"   id="btnNew">🔄 เริ่มใหม่</button>
+  </div>
+
+  <p class="msg" id="msg">เลือกอิโมจิ 4 ตัววางในช่อง แล้วกด “ตรวจสอบ” 🙂</p>
+  <p class="stats" id="stats"></p>
+
+  <div class="opt">
+    <label><input type="checkbox" id="optHelper" checked> ตัวช่วยจำ (ระบายสีอิโมจิที่รู้แล้ว)</label>
+    <label><input type="checkbox" id="optEasy"> โหมดง่าย (ใช้ 10 ตัว)</label>
+  </div>
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="card">
+    <h2>🎉 เก่งมาก!</h2>
+    <div class="final" id="finalRow"></div>
+    <p id="winText"></p>
+    <button class="btn btn-check" id="btnAgain">เล่นอีกครั้ง 🔄</button>
+  </div>
+</div>
+
+<button class="tbtn" id="tbtn" title="สำหรับครู (กด T)">👩‍🏫</button>
+<div class="teacher" id="teacher">
+  <div class="tpanel">
+    <h2>👩‍🏫 สำหรับครู — เกมตรวจจับอิโมจิ</h2>
+    <p style="color:#64748b;margin:0">Emoji Detective · ป.1–6 · เล่นได้ทั้งเดี่ยว คู่ และทั้งชั้น</p>
+
+    <h3>จุดประสงค์การเรียนรู้</h3>
+    <ul>
+      <li>ใช้การให้เหตุผลเชิงตรรกะเพื่อตัดตัวเลือกที่เป็นไปไม่ได้ออก (deductive reasoning)</li>
+      <li>แยกแยะระหว่าง <strong>สมาชิก</strong> (ตัวไหนอยู่ในชุด) กับ <strong>ตำแหน่ง</strong> (อยู่ลำดับที่เท่าไร) — พื้นฐานของเรื่องลำดับและการเรียงสับเปลี่ยน</li>
+      <li>วางแผนการทายแต่ละครั้งให้ได้ข้อมูลใหม่มากที่สุด แทนการเดาสุ่ม</li>
+    </ul>
+
+    <h3>รหัสหลักสูตร</h3>
+    <ul>
+      <li><strong>Cambridge Primary Maths — Thinking &amp; Working Mathematically:</strong> <code>TWM.01</code> Specialising, <code>TWM.03</code> Conjecturing, <code>TWM.04</code> Convincing, <code>TWM.07</code> Critiquing</li>
+      <li><strong>Common Core (Mathematical Practices):</strong> <code>MP.1</code> อดทนแก้ปัญหา, <code>MP.3</code> สร้างข้อโต้แย้งที่สมเหตุสมผล, <code>MP.7</code> มองหาโครงสร้าง</li>
+    </ul>
+
+    <h3>เวลาที่ใช้</h3>
+    <p style="margin:4px 0">10–15 นาที (เล่น 2–3 รอบ) · ใช้เป็นกิจกรรมอุ่นเครื่องต้นคาบได้ดีมาก</p>
+
+    <h3>คำถามกระตุ้นคิด</h3>
+    <ul>
+      <li><strong>ก่อนกดตรวจ ลองประมาณดูก่อน:</strong> คิดว่ารอบนี้จะได้กรอบน้ำเงินกี่ช่อง เพราะอะไร?</li>
+      <li>ถ้าได้กรอบเหลือง 1 ช่อง แปลว่าอะไร? แล้วรอบต่อไปควรย้ายไปช่องไหน?</li>
+      <li>อิโมจิที่ได้กรอบแดงไปแล้ว ยังต้องใช้อีกไหม? ทำไม?</li>
+      <li>ชุดคำตอบลับเป็นไปได้ทั้งหมดกี่แบบ? (จาก 20 ตัว เลือก 4 ตัวไม่ซ้ำ เรียงตามลำดับ = 20×19×18×17 = <strong>116,280</strong> แบบ) แล้วโหมดง่าย 10 ตัวล่ะ? (10×9×8×7 = 5,040 แบบ)</li>
+    </ul>
+
+    <h3>ข้อผิดพลาดที่นักเรียนมักทำ (เรียงจากพบบ่อยที่สุด)</h3>
+    <ul>
+      <li><strong>เห็นกรอบเหลืองแล้วเอาออกเลย</strong> — เหลืองแปลว่า “ตัวนี้ใช่ แต่วางผิดที่” ต้องเก็บไว้แล้วย้ายตำแหน่ง ไม่ใช่ทิ้ง</li>
+      <li><strong>ใช้อิโมจิที่เคยได้กรอบแดงซ้ำอีก</strong> — เสียโอกาสทาย 1 รอบฟรี ๆ ให้ชี้ที่จุดสีแดงบนแป้นอิโมจิ</li>
+      <li><strong>เปลี่ยนทุกช่องพร้อมกัน</strong> — ทำให้อ่านผลไม่ออกว่าอะไรทำให้ผลเปลี่ยน ชวนให้เปลี่ยนทีละ 1–2 ช่อง แล้วเทียบกับแถวก่อนหน้า</li>
+      <li><strong>คิดว่ากรอบน้ำเงินย้ายได้</strong> — ช่องที่น้ำเงินแล้วควร “ล็อก” ไว้ที่เดิมทุกรอบ</li>
+    </ul>
+
+    <h3>ปรับให้ง่ายลง / ยากขึ้น</h3>
+    <ul>
+      <li><strong>ง่ายลง (ป.1–2):</strong> ติ๊ก “โหมดง่าย” เหลืออิโมจิ 10 ตัว และเปิด “ตัวช่วยจำ” ไว้</li>
+      <li><strong>ยากขึ้น (ป.5–6):</strong> ปิด “ตัวช่วยจำ” ให้นักเรียนจดบันทึกลงสมุดเอง และตั้งกติกาว่าต้องชนะภายใน 6 แถว</li>
+      <li><strong>ต่อยอด:</strong> ให้จับคู่ — คนหนึ่งคิดชุดลับเขียนใส่กระดาษ อีกคนทาย แล้วสลับกัน ผู้ตั้งโจทย์ต้องเป็นคนให้สีกรอบเอง (ฝึก TWM.04 Convincing)</li>
+      <li><strong>ทั้งชั้น:</strong> ฉายขึ้นจอ แบ่งเป็น 2 ทีม ผลัดกันทาย ทีมไหนได้น้ำเงินครบก่อนชนะ</li>
+    </ul>
+
+    <h3>วิธีเล่นแบบย่อ</h3>
+    <p style="margin:4px 0">กดอิโมจิจากแป้นด้านล่าง → ลงช่องว่างซ้ายสุดอัตโนมัติ · กดที่ช่องเพื่อเอาออก · ครบ 4 ช่องแล้วกด “ตรวจสอบ” · แถวใหม่จะโผล่ให้ทายต่อ · ทายได้ไม่จำกัดจำนวนครั้ง</p>
+    <p style="margin:4px 0;color:#64748b">คีย์ลัด: <code>Enter</code> = ตรวจสอบ · <code>Backspace</code> = ลบ · <code>T</code> หรือ <code>ะ</code> = เปิด/ปิดกล่องนี้</p>
+
+    <div style="text-align:center;margin-top:22px">
+      <button class="btn btn-new" id="tclose">ปิด</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   ข้อมูลอิโมจิ
+   ============================================================ */
+var FULL_POOL = ['🍎','🍌','🍇','🍓','🍉',
+                 '🐶','🐱','🐼','🦊','🐸',
+                 '⭐','🌙','☀️','⚡','🌈',
+                 '🚗','✈️','🚀','⚽','🎈'];
+var EASY_POOL = ['🍎','🍌','🍇','🐶','🐱','🐼','⭐','🌙','🚀','⚽'];
+var SLOTS = 4;
+
+/* ============================================================
+   ตรรกะหลักของเกม  (ทดสอบด้วย test.js)
+   ============================================================ */
+
+/* สุ่มชุดคำตอบลับ n ตัว จาก pool โดยไม่ซ้ำกัน */
+function makeSecret(pool, n){
+  var bag = pool.slice(), out = [];
+  for (var k = 0; k < n && bag.length; k++){
+    var i = Math.floor(Math.random() * bag.length);
+    out.push(bag.splice(i, 1)[0]);
+  }
+  return out;
+}
+
+/* ตรวจคำตอบ 1 แถว -> คืนค่า 'correct' | 'present' | 'absent' ต่อช่อง
+   ผ่าน 2 รอบ: จับคู่ถูกตำแหน่งก่อน แล้วค่อยจับคู่ที่เหลือ
+   เพื่อไม่ให้อิโมจิตัวเดียวถูกนับซ้ำ */
+function scoreGuess(guess, secret){
+  var res = [], used = [], i, j;
+  for (i = 0; i < guess.length; i++) res.push('absent');
+  for (j = 0; j < secret.length; j++) used.push(false);
+
+  for (i = 0; i < guess.length; i++){
+    if (guess[i] === secret[i]){ res[i] = 'correct'; used[i] = true; }
+  }
+  for (i = 0; i < guess.length; i++){
+    if (res[i] === 'correct') continue;
+    for (j = 0; j < secret.length; j++){
+      if (!used[j] && guess[i] === secret[j]){ res[i] = 'present'; used[j] = true; break; }
+    }
+  }
+  return res;
+}
+
+/* ชนะเมื่อทุกช่องเป็น correct */
+function isWin(res){
+  for (var i = 0; i < res.length; i++) if (res[i] !== 'correct') return false;
+  return true;
+}
+
+/* รวมสิ่งที่รู้แล้วของอิโมจิแต่ละตัว ลำดับความสำคัญ correct > present > absent */
+function mergeKnown(known, guess, res){
+  var rank = { absent:1, present:2, correct:3 };
+  for (var i = 0; i < guess.length; i++){
+    var e = guess[i], old = known[e];
+    if (!old || rank[res[i]] > rank[old]) known[e] = res[i];
+  }
+  return known;
+}
+
+/* ============================================================
+   สถานะเกม (เก็บในตัวแปร ไม่ใช้ localStorage)
+   ============================================================ */
+var pool, secret, current, rows, known, finished;
+
+var boardEl   = document.getElementById('board');
+var paletteEl = document.getElementById('palette');
+var msgEl     = document.getElementById('msg');
+var statsEl   = document.getElementById('stats');
+var checkBtn  = document.getElementById('btnCheck');
+var overlay   = document.getElementById('overlay');
+var optHelper = document.getElementById('optHelper');
+var optEasy   = document.getElementById('optEasy');
+
+var BADGE = { correct:'✓', present:'↔', absent:'✕' };
+
+function newGame(){
+  pool     = optEasy.checked ? EASY_POOL.slice() : FULL_POOL.slice();
+  secret   = makeSecret(pool, SLOTS);
+  current  = [];
+  rows     = [];
+  known    = {};
+  finished = false;
+
+  overlay.classList.remove('show');
+  boardEl.innerHTML = '';
+  msgEl.textContent = 'เลือกอิโมจิ 4 ตัววางในช่อง แล้วกด “ตรวจสอบ” 🙂';
+  buildPalette();
+  addCurrentRow();
+  render();
+}
+
+function buildPalette(){
+  paletteEl.innerHTML = '';
+  pool.forEach(function(e){
+    var b = document.createElement('button');
+    b.className = 'em';
+    b.type = 'button';
+    b.setAttribute('aria-label', 'วางอิโมจิ ' + e);
+    b.innerHTML = e + '<span class="dot"></span>';
+    b.onclick = function(){ place(e); };
+    b.dataset.emoji = e;
+    paletteEl.appendChild(b);
+  });
+}
+
+/* สร้างแถวใหม่สำหรับวางอิโมจิ */
+function addCurrentRow(){
+  var row = document.createElement('div');
+  row.className = 'row';
+  row.id = 'currentRow';
+
+  var no = document.createElement('div');
+  no.className = 'no';
+  no.textContent = (rows.length + 1) + '.';
+  row.appendChild(no);
+
+  for (var i = 0; i < SLOTS; i++){
+    (function(idx){
+      var c = document.createElement('div');
+      c.className = 'cell empty';
+      c.onclick = function(){ removeAt(idx); };
+      row.appendChild(c);
+    })(i);
+  }
+  boardEl.appendChild(row);
+  boardEl.scrollTop = boardEl.scrollHeight;
+}
+
+function place(e){
+  if (finished) return;
+  if (current.length >= SLOTS){
+    msgEl.textContent = 'ครบ 4 ช่องแล้ว กด “ตรวจสอบ” ได้เลย ✅';
+    return;
+  }
+  current.push(e);
+  render(true);
+}
+
+function removeAt(i){
+  if (finished || i >= current.length) return;
+  current.splice(i, 1);
+  render();
+}
+
+function removeLast(){
+  if (finished || !current.length) return;
+  current.pop();
+  render();
+}
+
+function render(popLast){
+  var row = document.getElementById('currentRow');
+  if (!row) return;
+  var cells = row.querySelectorAll('.cell');
+  for (var i = 0; i < cells.length; i++){
+    var c = cells[i];
+    if (i < current.length){
+      c.textContent = current[i];
+      c.className = 'cell filled' + (popLast && i === current.length - 1 ? ' pop' : '');
+    } else {
+      c.textContent = '';
+      c.className = 'cell empty' + (i === current.length ? ' active' : '');
+    }
+  }
+  checkBtn.disabled = current.length !== SLOTS;
+  statsEl.textContent = rows.length ? 'ทายไปแล้ว ' + rows.length + ' ครั้ง' : '';
+  paintPalette();
+}
+
+function paintPalette(){
+  var btns = paletteEl.querySelectorAll('.em');
+  for (var i = 0; i < btns.length; i++){
+    var st = optHelper.checked ? known[btns[i].dataset.emoji] : null;
+    btns[i].className = 'em' + (st ? ' k-' + st : '');
+  }
+}
+
+function check(){
+  if (finished || current.length !== SLOTS) return;
+
+  var guess = current.slice();
+  var res   = scoreGuess(guess, secret);
+  var row   = document.getElementById('currentRow');
+  var cells = row.querySelectorAll('.cell');
+
+  /* ระบายสีกรอบทีละช่อง */
+  for (var i = 0; i < SLOTS; i++){
+    (function(idx){
+      setTimeout(function(){
+        var c = cells[idx];
+        c.className = 'cell filled pop ' + res[idx];
+        c.innerHTML = guess[idx] + '<i class="badge">' + BADGE[res[idx]] + '</i>';
+      }, idx * 180);
+    })(i);
+  }
+
+  row.classList.add('done');
+  row.removeAttribute('id');
+  rows.push({ guess: guess, res: res });
+  mergeKnown(known, guess, res);
+  current = [];
+  checkBtn.disabled = true;
+
+  var nBlue = 0, nYellow = 0;
+  for (var k = 0; k < SLOTS; k++){
+    if (res[k] === 'correct') nBlue++;
+    else if (res[k] === 'present') nYellow++;
+  }
+
+  setTimeout(function(){
+    if (isWin(res)){
+      finished = true;
+      win();
+    } else {
+      msgEl.textContent = 'ได้ 🟦 ' + nBlue + ' ช่อง · 🟨 ' + nYellow + ' ช่อง — ลองอีกครั้งในแถวใหม่ 🙂';
+      addCurrentRow();
+      render();
+    }
+  }, SLOTS * 180 + 200);
+}
+
+function win(){
+  document.getElementById('finalRow').textContent = secret.join(' ');
+  document.getElementById('winText').textContent =
+    'ทายถูกทั้ง 4 ตำแหน่ง ใช้ไป ' + rows.length + ' ครั้ง 🌟';
+  msgEl.textContent = '🎉 ถูกทั้งหมด! เก่งมาก';
+  statsEl.textContent = 'ใช้ไปทั้งหมด ' + rows.length + ' ครั้ง';
+  overlay.classList.add('show');
+  paintPalette();
+}
+
+/* ============================================================
+   ปุ่มและคีย์ลัด
+   ============================================================ */
+checkBtn.onclick = check;
+document.getElementById('btnDel').onclick   = removeLast;
+document.getElementById('btnNew').onclick   = newGame;
+document.getElementById('btnAgain').onclick = newGame;
+optHelper.onchange = paintPalette;
+optEasy.onchange   = newGame;
+
+var teacher = document.getElementById('teacher');
+function toggleTeacher(){ teacher.classList.toggle('show'); }
+document.getElementById('tbtn').onclick   = toggleTeacher;
+document.getElementById('tclose').onclick = toggleTeacher;
+teacher.onclick = function(ev){ if (ev.target === teacher) toggleTeacher(); };
+
+document.addEventListener('keydown', function(ev){
+  if (ev.key === 'Enter'){ if (!checkBtn.disabled) check(); }
+  else if (ev.key === 'Backspace'){ ev.preventDefault(); removeLast(); }
+  else if (ev.key === 't' || ev.key === 'T' || ev.key === 'ะ'){ toggleTeacher(); }
+});
+
+newGame();
+</script>
+</body>
+</html>
